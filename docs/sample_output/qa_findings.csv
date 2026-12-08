@@ -1,0 +1,11 @@
+id,severity,check,program_id,detail,source,suggested_fix
+E-01,High,Status mismatch,P-02,"Reported Green, but dates say Red (Open, 38 days past planned Oct 31)",program_tracker.csv row 3,"Confirm with the owner and report Red, or update the forecast date"
+E-02,High,Missing owner,P-03,'International Expansion - Mexico' has no named owner,program_tracker.csv row 4,Name an accountable owner before the review
+E-03,Medium,Status mismatch,P-03,"Reported Amber, but dates say Red (Open, 37 days past planned Nov 01)",program_tracker.csv row 4,"Confirm with the owner and report Red, or update the forecast date"
+E-04,Medium,Missing KPI value,P-05,Allocation cycle time has no actual for 2026-12,kpi_monthly.csv row 10,"Get the value from the owner, or show the prior month"
+E-05,Medium,Status mismatch,P-05,"Reported Amber, but dates say Red (Open, 18 days past planned Nov 20)",program_tracker.csv row 6,"Confirm with the owner and report Red, or update the forecast date"
+E-06,Medium,Status mismatch,P-06,"Reported Green, but dates say Amber (Open, 7 days past planned Dec 01)",program_tracker.csv row 7,"Confirm with the owner and report Amber, or update the forecast date"
+E-07,Medium,Late completion reported Green,P-07,Milestone finished 21 days late but stayed Green,program_tracker.csv row 8,Note the slip and its cause in the readout
+E-08,Medium,Notes contradict tracker,P-07,"Blocker logged in notes while tracker says Green: ""Canada returns training for regional teams slipped because the trainer was out (P-07)""",2026-10-07_ops-review.md,"Check whether the blocker is resolved; if not, downgrade status"
+E-09,Low,Duplicate row,P-07,Return processing time for 2026-12 appears twice,kpi_monthly.csv row 17,Dropped automatically; remove from the KPI file
+E-10,Low,Duplicate row,P-08,Exact duplicate of an earlier tracker row,program_tracker.csv row 10,Dropped automatically; remove from the source tracker

@@ -1,0 +1,10 @@
+program_id,program,owner,workstream,milestone,planned_date,forecast_date,actual_date,reported_status,risk_note
+P-01,New Retailer Onboarding (West Region),Maria Chen,Retail Ops,EDI integration live,2026-10-15,2026-10-14,2026-10-14,Green,
+P-02,Demand Forecast Process Redesign,David Kim,Sales Planning,New forecast cadence adopted,10/31/2026,11/21/2026,,Green,Finance sign-off on new input template still pending
+P-03,International Expansion - Mexico,,International,Distributor contract signed,2026-11-01,2026-11-08,,amber,Legal review of distributor terms running long
+P-04,Partner Onboarding Playbook,Priya Patel,Retail Ops,Playbook v1 published,Nov 15 2026,2026-11-15,2026-11-13,G,
+P-05,Allocation Tool Upgrade (Anaplan),Tom Rivera,Systems,UAT complete,2026-11-20,2026-12-19,,Amber,Vendor patch required before UAT can close; IT capacity constrained
+P-06,Retail Data Feed Automation,Sara Lopez,Systems,Automated weekly sell-through feed,2026-12-01,2026-12-01,,Green,
+P-07,Canada Returns Process Standardization,James Park,International,New returns SOP rolled out,2026-09-30,2026-09-30,2026-10-21,Green,Rolled out late after regional training delay
+P-08,QBR Reporting Automation,Maria Chen,PMO,Automated QBR draft in production,2026-12-15,2026-12-15,,green,
+P-08,QBR Reporting Automation,Maria Chen,PMO,Automated QBR draft in production,2026-12-15,2026-12-15,,green,

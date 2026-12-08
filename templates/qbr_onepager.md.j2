@@ -1,0 +1,65 @@
+# {{ f.quarter }} QBR Readout: Sales & Retail Ops Program Portfolio
+
+**As of {{ f.as_of }}** · Status: {% if review.approved %}**Approved by {{ review.reviewer or "reviewer" }}**{% else %}**DRAFT (not yet reviewed)**{% endif %} · Narrative: {{ n.source }}
+
+## Headline
+{{ n.headline }}
+
+{% for b in n.summary %}
+- {{ b }}
+{% endfor %}
+
+## Decisions and help needed
+{% for a in n.asks %}
+{{ loop.index }}. {{ a }}
+{% else %}
+None this quarter.
+{% endfor %}
+
+## Portfolio health
+| Status | Milestones |
+|---|---|
+{% for k, v in f.status_counts.items() %}
+| {{ k }} | {{ v }} |
+{% endfor %}
+
+## Program status
+| ID | Program | Owner | Milestone | Reported | Actual (from dates) | Evidence |
+|---|---|---|---|---|---|---|
+{% for p in f.programs %}
+| {{ p.id }} | {{ p.program }} | {{ p.owner }} | {{ p.milestone }} | {{ p.reported_status }} | {% if p.derived_status in ["Red","Amber"] and p.reported_status != p.derived_status %}**{{ p.derived_status }}**{% else %}{{ p.derived_status }}{% endif %} | {{ p.evidence }} |
+{% endfor %}
+
+## Top risks
+{% for p in f.top_risks %}
+- **[{{ p.id }}] {{ p.program }}** ({{ p.derived_status }}): {{ p.evidence }}.{% if p.risk_note %} {{ p.risk_note }}.{% endif %}
+
+{% else %}
+- No open risks.
+{% endfor %}
+
+## KPIs (latest reported month)
+| ID | KPI | Month | Target | Actual | Prior | Met? | Trend |
+|---|---|---|---|---|---|---|---|
+{% for k in f.kpis %}
+| {{ k.program_id }} | {{ k.kpi }} | {{ k.month }}{% if k.latest_month_missing %} ⚠️ latest missing{% endif %} | {{ k.target }} {{ k.unit }} | {{ k.actual }} {{ k.unit }} | {{ k.prior if k.prior is not none else "–" }} | {{ "Yes" if k.met else "No" }} | {{ k.trend }} |
+{% endfor %}
+
+## Open actions (from meeting notes)
+{% for a in f.actions %}
+- {{ a.date }}: {{ a.text }}
+{% endfor %}
+
+---
+## Review log
+{% if unverified %}
+⚠️ **Numbers in the narrative not found in the source data: {{ unverified | join(", ") }}.** Check before sending.
+{% else %}
+✅ Every number in the narrative matches the source data.
+{% endif %}
+
+Data quality findings ({{ findings | length }}):
+{% for x in findings %}
+- {{ x.id }} · {{ x.severity }} · {{ x.check }} · {{ x.program_id }}: {{ x.detail }} ({{ x.source }}){% if review.notes and review.notes.get(x.id) %} → Reviewer: {{ review.notes[x.id] }}{% endif %}
+
+{% endfor %}

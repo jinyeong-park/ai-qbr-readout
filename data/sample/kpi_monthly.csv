@@ -1,0 +1,17 @@
+month,program_id,kpi,unit,direction,target,actual
+2026-10,P-02,Forecast accuracy,%,higher_is_better,85,78
+2026-11,P-02,Forecast accuracy,%,higher_is_better,85,80
+2026-12,P-02,Forecast accuracy,%,higher_is_better,85,82
+2026-10,P-01,Retailer onboarding lead time,days,lower_is_better,30,41
+2026-11,P-01,Retailer onboarding lead time,days,lower_is_better,30,36
+2026-12,P-01,Retailer onboarding lead time,days,lower_is_better,30,33
+2026-10,P-05,Allocation cycle time,days,lower_is_better,5,7
+2026-11,P-05,Allocation cycle time,days,lower_is_better,5,7
+2026-12,P-05,Allocation cycle time,days,lower_is_better,5,
+2026-10,P-06,Manual report hours per week,hours,lower_is_better,4,12
+2026-11,P-06,Manual report hours per week,hours,lower_is_better,4,10
+2026-12,P-06,Manual report hours per week,hours,lower_is_better,4,9
+2026-10,P-07,Return processing time,days,lower_is_better,7,9
+2026-11,P-07,Return processing time,days,lower_is_better,7,7
+2026-12,P-07,Return processing time,days,lower_is_better,7,6
+2026-12,P-07,Return processing time,days,lower_is_better,7,6

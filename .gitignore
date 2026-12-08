@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+outputs/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+.streamlit/secrets.toml
