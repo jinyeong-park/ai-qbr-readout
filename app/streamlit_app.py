@@ -16,13 +16,15 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from qbr_readout import ingest, pipeline, report  # noqa: E402
+from qbr_readout import governance, ingest, pipeline, report  # noqa: E402
 
 SAMPLE = ROOT / "data" / "sample"
 
 st.set_page_config(page_title="AI QBR Readout", page_icon="📊", layout="wide")
 st.title("📊 AI QBR Readout")
 st.caption("Messy program data in → validated, executive-ready QBR readout out. A person approves before anything ships.")
+st.info(f"**Intended use:** {governance.INTENDED_USE}", icon="ℹ️")
+AUDIT_LOG = ROOT / "outputs" / "audit_log.jsonl"
 
 # ---------------- sidebar: inputs ----------------
 with st.sidebar:
@@ -52,12 +54,13 @@ else:
 
 data_key = (hash(tracker_bytes), hash(kpi_bytes), tuple(name for name, _ in notes), str(as_of))
 if st.session_state.get("data_key") != data_key:  # new data: drop old draft and review
-    st.session_state.update(data_key=data_key, narrative=None, review_table=None)
+    st.session_state.update(data_key=data_key, narrative=None, review_table=None,
+                            run_id=governance.new_run_id())
 
 
 def run(narrative=None, review=None):
     return pipeline.run(io.BytesIO(tracker_bytes), io.BytesIO(kpi_bytes), notes, pd.Timestamp(as_of),
-                        use_llm=False, review=review, narrative=narrative)
+                        use_llm=False, review=review, narrative=narrative, run_id=st.session_state.run_id)
 
 
 base = run()
@@ -96,9 +99,16 @@ st.session_state.review_table = edited
 
 # ---------------- step 3: draft ----------------
 st.header("3 · Draft readout")
+with st.expander("What the model sees (names pseudonymized)"):
+    masked, _, _ = report.build_llm_request(base.facts)
+    st.caption("Only computed facts are sent, never raw files. People are replaced with aliases before the call "
+               "and restored after. Nothing is sent unless Claude is turned on.")
+    st.json(masked, expanded=False)
+
 if st.button("Generate draft", type="primary"):
     with st.spinner("Writing summary…"):
         st.session_state.narrative = report.write_narrative(base.facts, use_llm=use_llm)
+    governance.write_audit(run(narrative=st.session_state.narrative).audit("draft_generated"), AUDIT_LOG)
 
 if st.session_state.narrative is None:
     st.info("Click **Generate draft** to write the executive summary.")
@@ -126,12 +136,20 @@ for b in blockers:
     st.warning(b)
 
 approved = st.button("Approve readout", disabled=bool(blockers))
+if approved:
+    acked = edited.loc[edited["acknowledged"], "id"].tolist()
+    final_for_log = run(narrative=st.session_state.narrative,
+                        review={"approved": True, "reviewer": reviewer, "notes": notes_by_id})
+    governance.write_audit(final_for_log.audit("approved", reviewer=reviewer, acknowledged=acked), AUDIT_LOG)
 if not blockers and (approved or st.session_state.get("approved_for") == data_key):
     st.session_state.approved_for = data_key
     final = run(narrative=st.session_state.narrative,
                 review={"approved": True, "reviewer": reviewer, "notes": notes_by_id})
     st.success(f"Approved by {reviewer}.")
-    c1, c2 = st.columns(2)
+    c1, c2, c3 = st.columns(3)
     c1.download_button("Download readout (.md)", final.readout_md, file_name=f"qbr_readout_{as_of}.md")
     c2.download_button("Download review log (.csv)", edited.to_csv(index=False),
                        file_name=f"qa_review_{as_of}.csv")
+    if AUDIT_LOG.exists():
+        c3.download_button("Download audit log (.jsonl)", AUDIT_LOG.read_text(encoding="utf-8"),
+                           file_name="audit_log.jsonl")

@@ -59,6 +59,10 @@
 
 ---
 ## Review log
+*Intended use: Summarize program and milestone status for leadership review. Not for evaluating, ranking or making decisions about individual people.*
+
+Run `bfe6c1bb6fa6` · Narrative: Rule-based (no API key) · Prompt summary-v1
+
 ✅ Every number in the narrative matches the source data.
 
 Data quality findings (10):

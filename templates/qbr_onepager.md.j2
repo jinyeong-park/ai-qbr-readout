@@ -52,6 +52,10 @@ None this quarter.
 
 ---
 ## Review log
+*Intended use: {{ intended_use }}*
+
+Run `{{ run_id }}` · Narrative: {{ n.source }}{% if n.pseudonymized %} · names pseudonymized before the model call{% endif %} · Prompt {{ n.prompt_version }}
+
 {% if unverified %}
 ⚠️ **Numbers in the narrative not found in the source data: {{ unverified | join(", ") }}.** Check before sending.
 {% else %}

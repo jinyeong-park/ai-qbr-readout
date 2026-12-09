@@ -7,6 +7,7 @@ is checked against those facts before a person sees the draft.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -14,6 +15,8 @@ from pathlib import Path
 
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader
+
+from .governance import INTENDED_USE, PROMPT_VERSION, Pseudonymizer, people_in, sha256_text
 
 try:  # pick up ANTHROPIC_API_KEY from a local .env if present
     from dotenv import load_dotenv
@@ -83,6 +86,8 @@ Rules:
 - Use derived_status (computed from dates), not reported_status, when you describe program health.
 - Every claim about a program cites its id in brackets, e.g. [P-02].
 - Be direct. Lead with what leadership must know or decide. No filler.
+- People appear only as aliases (Owner A, Owner B). Keep them as written. Describe programs, not
+  people: never judge, rank or blame an individual.
 
 Return JSON only, with these keys:
   "headline": one sentence on overall portfolio health,
@@ -94,34 +99,49 @@ def llm_available() -> bool:
     return bool(os.getenv("ANTHROPIC_API_KEY"))
 
 
+def build_llm_request(facts: dict) -> tuple[dict, "Pseudonymizer", str]:
+    """The exact payload the model would see: computed facts only, people pseudonymized."""
+    payload = {k: facts[k] for k in ("quarter", "as_of", "status_counts", "reported_green_but_behind",
+                                     "programs", "kpis", "decisions_needed", "blockers")}
+    payload = copy.deepcopy(payload)
+    for item in payload["decisions_needed"] + payload["blockers"]:  # drop note metadata the model doesn't need
+        item.pop("source", None)
+    pz = Pseudonymizer(people_in(facts))
+    masked = pz.mask(payload)
+    prompt_sha = sha256_text(SYSTEM_PROMPT + json.dumps(masked, sort_keys=True, default=str))
+    return masked, pz, prompt_sha
+
+
 def write_narrative(facts: dict, use_llm: bool = True) -> dict:
+    meta = {"prompt_version": PROMPT_VERSION}
     if use_llm and llm_available():
         try:
-            return {**_llm_narrative(facts), "source": f"Claude ({DEFAULT_MODEL})"}
+            out = _llm_narrative(facts)
+            return {**out, "source": f"Claude ({DEFAULT_MODEL})", "model": DEFAULT_MODEL, **meta}
         except Exception as exc:  # fall back rather than ship nothing
             out = _rule_narrative(facts)
             out["source"] = f"Rule-based (Claude call failed: {type(exc).__name__})"
-            return out
-    return {**_rule_narrative(facts), "source": "Rule-based (no API key)"}
+            return {**out, "model": None, "pseudonymized": False, "prompt_sha256": None, **meta}
+    return {**_rule_narrative(facts), "source": "Rule-based (no API key)", "model": None,
+            "pseudonymized": False, "prompt_sha256": None, **meta}
 
 
 def _llm_narrative(facts: dict) -> dict:
     import anthropic
 
+    masked, pz, prompt_sha = build_llm_request(facts)
     client = anthropic.Anthropic()
-    payload = {k: facts[k] for k in ("quarter", "as_of", "status_counts", "reported_green_but_behind",
-                                     "programs", "kpis",
-                                     "decisions_needed", "blockers")}
     msg = client.messages.create(
         model=DEFAULT_MODEL,
         max_tokens=1200,
         system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": json.dumps(payload, default=str)}],
+        messages=[{"role": "user", "content": json.dumps(masked, default=str)}],
     )
     text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
     match = re.search(r"\{.*\}", text, re.S)
     data = json.loads(match.group(0) if match else text)
-    return {"headline": data["headline"], "summary": list(data["summary"]), "asks": list(data.get("asks", []))}
+    out = {"headline": data["headline"], "summary": list(data["summary"]), "asks": list(data.get("asks", []))}
+    return {**pz.unmask(out), "pseudonymized": True, "prompt_sha256": prompt_sha}
 
 
 def _rule_narrative(facts: dict) -> dict:
@@ -165,8 +185,9 @@ def unverified_numbers(narrative: dict, facts: dict) -> list[str]:
 
 # ---------- render ----------
 
-def render(facts: dict, narrative: dict, findings, review: dict | None = None) -> str:
+def render(facts: dict, narrative: dict, findings, review: dict | None = None, run_id: str = "") -> str:
     env = Environment(loader=FileSystemLoader(TEMPLATES), trim_blocks=True, lstrip_blocks=True)
     tmpl = env.get_template("qbr_onepager.md.j2")
     return tmpl.render(f=facts, n=narrative, findings=[x.to_dict() for x in findings],
-                       unverified=unverified_numbers(narrative, facts), review=review or {})
+                       unverified=unverified_numbers(narrative, facts), review=review or {},
+                       run_id=run_id, intended_use=INTENDED_USE)

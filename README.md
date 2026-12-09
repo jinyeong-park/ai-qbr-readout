@@ -6,6 +6,8 @@ Program managers spend days before every quarterly business review chasing statu
 
 > All data in this repo is synthetic. No company or customer data was used.
 
+**Intended use:** summarizing program and milestone status for leadership. Not for evaluating individual people. See [GOVERNANCE.md](GOVERNANCE.md).
+
 ## What it does
 
 ```mermaid
@@ -48,7 +50,7 @@ git clone https://github.com/jinyeong-park/ai-qbr-readout.git
 cd ai-qbr-readout
 pip install -r requirements.txt
 
-# Command line: writes outputs/qbr_readout.md and outputs/qa_findings.csv
+# Command line: writes outputs/qbr_readout.md, qa_findings.csv and audit_log.jsonl
 PYTHONPATH=src python -m qbr_readout.pipeline --data data/sample --as-of 2026-12-08
 
 # Review app
@@ -65,7 +67,9 @@ To have Claude write the summary, copy `.env.example` to `.env` and add your `AN
 1. **Load data:** sample data, or upload your own tracker, KPI file and notes
 2. **Review findings:** acknowledge each one and add a resolution note
 3. **Generate draft:** preview the full readout
-4. **Approve and export:** blocked until High findings are cleared, the number check passes, and a reviewer is named. Downloads the readout and the review log.
+4. **Approve and export:** blocked until High findings are cleared, the number check passes, and a reviewer is named. Downloads the readout, the review log and the audit log.
+
+A "What the model sees" panel shows the exact pseudonymized payload before anything is sent.
 
 ## Design decisions
 
@@ -73,7 +77,20 @@ To have Claude write the summary, copy `.env.example` to `.env` and add your `AN
 - **Derived status beats reported status.** Self-reported RAG colors drift optimistic. The readout shows both, and highlights where they disagree.
 - **Accuracy guard on every draft.** Any number in the narrative that doesn't appear in the source facts blocks approval.
 - **Human-in-the-loop by design, not as an afterthought.** The approval gate and review log are part of the output, so it's clear who signed off on what.
-- **Sensitive data stays out.** Built and demoed on synthetic data. In a real deployment, the model call would run under the company's approved AI tooling and data-handling policy.
+- **Sensitive data stays out.** Built and demoed on synthetic data. Before any model call, people's names are replaced with aliases and only computed facts are sent; names are restored afterwards.
+- **Every run is auditable.** An append-only log records input hashes, prompt version and hash, model, findings, reviewer and acknowledgements, without copying the data itself.
+
+## AI governance
+
+[GOVERNANCE.md](GOVERNANCE.md) covers the system card, an EU AI Act classification (including the misuse that would make it high-risk), a risk register with the control and test behind each risk, and mappings to the **NIST AI RMF** and **ISO/IEC 42001 Annex A**.
+
+| Risk | Control |
+|---|---|
+| Invented numbers | Code computes, number guard blocks approval |
+| Rosy self-reported status | Status recomputed from dates, mismatches flagged |
+| Personal data to a third-party model | Names pseudonymized, facts-only payload, opt-in call |
+| Misuse to evaluate people | Intended-use statement in app, readout and prompt |
+| Rubber-stamp approval | Each High finding acknowledged by a named reviewer, logged |
 
 ## Input format
 
@@ -91,6 +108,7 @@ src/qbr_readout/
   analyze.py     # derived status, slip days, KPI summary
   qa.py          # data-quality and consistency checks
   report.py      # facts → narrative (Claude or rule-based) → number guard → render
+  governance.py  # name pseudonymization, audit log, intended use
   pipeline.py    # orchestration + CLI
 templates/qbr_onepager.md.j2
 app/streamlit_app.py
