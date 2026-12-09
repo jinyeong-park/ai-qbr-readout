@@ -2,6 +2,19 @@
 
 **Turns messy program trackers and meeting notes into a validated, executive-ready QBR readout, with human review built in.**
 
+[![Live demo](https://img.shields.io/badge/▶_Live_demo-Try_it_in_your_browser-ff4f00?style=for-the-badge)](https://claude.ai/artifact/VGL48aXNfHyGFZAm3x8Gnv)
+[![Governance](https://img.shields.io/badge/AI_Governance-NIST_·_ISO_42001_·_EU_AI_Act-111214?style=for-the-badge)](GOVERNANCE.md)
+
+### ▶ [Try the live demo](https://claude.ai/artifact/VGL48aXNfHyGFZAm3x8Gnv): no install needed
+
+In about two minutes you can:
+1. See the messy tracker and the **10 problems** the pipeline finds in it
+2. Acknowledge findings and generate an executive readout
+3. Turn on **"Simulate an AI mistake"** and watch the accuracy check catch an invented number and block approval
+4. Approve as a named reviewer and see the **audit log entry** it creates
+
+*The demo replays the real pipeline's output on synthetic data. The full app below runs in Python with Streamlit and can use Claude to write the summary.*
+
 Program managers spend days before every quarterly business review chasing status, reconciling spreadsheets with meeting notes, and rewriting it all for leadership. The hard part isn't the writing. It's knowing which numbers to trust. This project automates the busywork and keeps a person accountable for accuracy.
 
 > All data in this repo is synthetic. No company or customer data was used.
