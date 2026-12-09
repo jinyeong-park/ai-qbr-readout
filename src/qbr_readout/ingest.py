@@ -23,6 +23,37 @@ STATUS_MAP = {
 TRACKER_DATE_COLS = ["planned_date", "forecast_date", "actual_date"]
 
 
+_MONTHS = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], start=1)}
+_DATE_FORMATS = [
+    (re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$"), lambda m: (m[1], m[2], m[3])),
+    (re.compile(r"^(\d{4})/(\d{1,2})/(\d{1,2})$"), lambda m: (m[1], m[2], m[3])),
+    (re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$"), lambda m: (m[3], m[1], m[2])),  # US month/day/year
+    (re.compile(r"^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$"), lambda m: (m[3], _MONTHS.get(m[1][:3].lower()), m[2])),
+    (re.compile(r"^(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$"), lambda m: (m[3], _MONTHS.get(m[2][:3].lower()), m[1])),
+]
+
+
+def parse_date(text: str):
+    """Parse the date formats trackers commonly contain; anything else (or ambiguous) is NaT.
+
+    Kept explicit, rather than letting pandas guess, so a value like 13/12/2026 is flagged
+    for a person to fix instead of being silently reinterpreted. Mirrors engine.js.
+    """
+    text = (text or "").strip()
+    for pattern, parts in _DATE_FORMATS:
+        m = pattern.match(text)
+        if m:
+            y, mo, d = parts(m)
+            if mo is None:
+                return pd.NaT
+            try:
+                return pd.Timestamp(year=int(y), month=int(mo), day=int(d))
+            except ValueError:
+                return pd.NaT
+    return pd.NaT
+
+
 def _read_csv(src: Source) -> pd.DataFrame:
     df = pd.read_csv(src, dtype=str, keep_default_na=False)
     df = df.apply(lambda col: col.str.strip())
@@ -37,7 +68,7 @@ def load_tracker(src: Source) -> pd.DataFrame:
     df["reported_status"] = df["reported_status"].str.lower().map(STATUS_MAP)
     for col in TRACKER_DATE_COLS:
         df[f"{col}_raw"] = df[col]
-        df[col] = pd.to_datetime(df[col].replace("", None), format="mixed", errors="coerce")
+        df[col] = pd.to_datetime(df[col].map(parse_date))
     return df
 
 

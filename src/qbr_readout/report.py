@@ -38,7 +38,7 @@ def build_facts(schedule: pd.DataFrame, kpis: pd.DataFrame, notes, findings, as_
             "program": r["program"],
             "owner": r["owner"] or "UNASSIGNED",
             "milestone": r["milestone"],
-            "reported_status": r["reported_status"] or "Unknown",
+            "reported_status": r["reported_status"] if isinstance(r["reported_status"], str) else "Unknown",
             "derived_status": r["derived_status"],
             "slip_days": None if pd.isna(r["slip_days"]) else int(r["slip_days"]),
             "evidence": r["evidence"],

@@ -1,0 +1,6 @@
+program_id,program,owner,workstream,milestone,planned_date,forecast_date,actual_date,reported_status,risk_note
+P-11,"Warehouse Slotting, Phase 2",Ana Ruiz,Ops,Pilot live,2026-11-10,13/12/2026,,On track,"Vendor slipped, ""soft"" date"
+P-12,Supplier Scorecard,Ben Okafor,Procurement,Scorecard v1,Q4 2026,2026-12-20,,Green,
+P-13,Returns Portal,,CX,Portal launch,2026-12-20,2027-01-15,,Green,Integration testing behind
+P-14,Price Change Process,Ana Ruiz,Pricing,SOP signed off,2026-10-01,2026-10-01,2026-10-01,Red,
+P-15,EDI Cleanup,Chloe Wu,Systems,Error rate under 1%,2026-12-05,2026-12-05,,amber,

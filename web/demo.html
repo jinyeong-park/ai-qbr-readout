@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QBR Readout Agent</title>
+<meta name="claude:search" content="Interactive tool that turns a program tracker CSV, KPI file and meeting notes into an executive quarterly business review readout, entirely in the browser. Try the sample portfolio or upload your own files, review data-quality findings, generate a draft, watch an accuracy check catch an invented number, and approve it. Looks like a precision instrument: aluminium ground, black type and an orange pointer along a five-stage pipeline scale. Also known as a QBR generator, PMO reporting tool or human-in-the-loop AI workflow demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: work tool, calm and exact, like a well-built internal ops app.
+   IDEA: a precision instrument; the pipeline is a scale with an orange pointer that moves as work is done.
+   PICTURE: the working app itself, with the pipeline scale across the top.
+   COLOUR and TYPE: aluminium ground, black ink, orange pointer only; RAG chips muted. Geist throughout.
+   LAYOUT: scale band, then work column + sticky approval gate; stacks below 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1c1d20);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#cfd1d5,#2d2f34);--or:#ff4f00;--g:light-dark(#17803d,#4cc27a);--a:light-dark(#a86400,#f0b13a);--r:light-dark(#c42b1c,#ff6b5c);--hl:light-dark(#fff1c2,#4a3a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}h2{font-size:22px;font-weight:700}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.muted{color:var(--mute)}.small{font-size:13px}a{color:inherit}
+button,input,select{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:500;color:var(--mute);font-size:13px}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;border:1px solid currentColor}
+.Red{color:var(--r)}.Amber{color:var(--a)}.Green{color:var(--g)}.Complete,.Unknown{color:var(--mute)}.High{color:var(--r)}.Medium{color:var(--a)}.Low{color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:transparent;color:var(--ink);text-decoration:none;font-weight:500}
+.btn.pri{background:var(--or);border-color:var(--or);color:#fff}.btn:disabled{opacity:.4;cursor:not-allowed}.btn.sm{min-height:38px;padding:0 12px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,28px);margin-bottom:24px}
+.card>header{margin-bottom:14px}.card>header h2 span{color:var(--mute);font-weight:500}
+td.id,td.n{white-space:nowrap}td.n{text-align:right}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(30px,4vw,44px);font-weight:700;letter-spacing:-.01em}
+.top p{margin:8px 0 0;max-width:62ch}.links{display:flex;gap:10px;flex-wrap:wrap}
+.scale{margin-top:28px;position:relative;padding-top:6px}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:3px solid var(--ink)}
+.tick{position:relative;padding:14px 8px 0 0}
+.tick::before{content:"";position:absolute;left:0;top:-3px;width:3px;height:16px;background:var(--ink)}
+.tick b{display:block;font-size:15px}.tick span{font-size:13px;color:var(--mute)}.tick:not(.on) b{color:var(--mute)}
+.ptr{position:absolute;top:-17px;border-left:10px solid transparent;border-right:10px solid transparent;border-top:14px solid var(--or);transform:translateX(-8px);transition:left .5s cubic-bezier(.2,.8,.2,1)}
+.use{margin:22px 0 0;padding:10px 14px;border-left:3px solid var(--or);background:var(--panel);font-size:15px;max-width:80ch}
+@media(max-width:600px){.tick b{font-size:13px}.tick span{display:none}}
+</style>
+<div class="band"><div class="wrap">
+<div class="top">
+  <div>
+    <h1>QBR Readout Agent</h1>
+    <p class="muted">Messy program data in, an executive-ready quarterly review out. Code computes every number, the summary is checked against the data, and a person approves before anything ships.</p>
+  </div>
+  <div class="links"><a class="btn" href="https://github.com/jinyeong-park/ai-qbr-readout">View code on GitHub</a><a class="btn" href="https://github.com/jinyeong-park/ai-qbr-readout/blob/main/GOVERNANCE.md">Governance doc</a></div>
+</div>
+<div class="scale" aria-label="Pipeline progress"><div class="ptr" id="ptr"></div><div class="track" id="track"></div></div>
+<p class="use"><b>Intended use:</b> <span id="use"></span></p>
+</div></div>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.seg button{min-height:44px;padding:0 18px;border:0;background:transparent;color:var(--ink);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.up{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:14px;cursor:pointer;min-height:112px}
+.drop:hover,.drop.over{border-color:var(--or)}.drop b{display:block}.drop .fn{font-size:13px;color:var(--g);margin-top:6px;overflow-wrap:anywhere}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:14px}
+.row input[type=date]{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+.err{margin-top:14px;padding:12px 14px;border:1px solid var(--r);color:var(--r);border-radius:10px;display:none}
+.priv{font-size:14px;margin:12px 0 0;color:var(--g)}
+.bad{background:var(--hl)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+pre.code{margin:0;padding:12px;border-radius:10px;background:var(--bg);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;max-height:340px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.up{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="band" style="padding-top:0"><div class="wrap grid">
+<main>
+<section class="card" id="s-data">
+  <header><h2>Data <span id="data-sub"></span></h2></header>
+  <div class="seg" role="group" aria-label="Data source">
+    <button id="m-sample" aria-pressed="true">Sample portfolio</button>
+    <button id="m-own" aria-pressed="false">My own files</button>
+  </div>
+  <div id="own" hidden>
+    <div class="up">
+      <label class="drop" id="d-tracker"><b>Program tracker</b><span class="small muted">CSV, required</span><input type="file" accept=".csv,text/csv" id="f-tracker"><div class="fn" id="n-tracker"></div></label>
+      <label class="drop" id="d-kpi"><b>Monthly KPIs</b><span class="small muted">CSV, optional</span><input type="file" accept=".csv,text/csv" id="f-kpi"><div class="fn" id="n-kpi"></div></label>
+      <label class="drop" id="d-notes"><b>Meeting notes</b><span class="small muted">.md or .txt, optional, several OK</span><input type="file" accept=".md,.txt,text/plain,text/markdown" multiple id="f-notes"><div class="fn" id="n-notes"></div></label>
+    </div>
+    <div class="row">
+      <label for="asof" class="small muted">Report as of</label><input type="date" id="asof">
+      <button class="btn sm" id="clear">Clear files</button>
+    </div>
+    <p class="priv"><b>Private by design:</b> your files are read and processed in this browser tab. Nothing is uploaded or sent anywhere, and nothing is kept after you close the page.</p>
+    <details><summary>File formats and templates</summary>
+      <p class="small muted" style="margin-top:0">Column names must match. Dates can be 2026-10-31, 10/31/2026 or Oct 31 2026; anything else is flagged. Status is Green, Amber or Red (G/A/R also work). In notes, lines starting <code>- Decision:</code>, <code>- Decision needed:</code>, <code>- Action:</code> or <code>- Blocker:</code> are read; tag the program like <code>(P-02)</code>.</p>
+      <div class="row" style="margin-top:0">
+        <button class="btn sm" data-copy="tracker">Copy tracker template</button>
+        <button class="btn sm" data-copy="kpi">Copy KPI template</button>
+        <button class="btn sm" data-copy="notes">Copy notes example</button>
+        <span class="small muted" id="copymsg" aria-live="polite"></span>
+      </div>
+      <p class="small muted">Paste into a spreadsheet and save as CSV, or download the sample files from <a href="https://github.com/jinyeong-park/ai-qbr-readout/tree/main/data/sample">GitHub</a>.</p>
+    </details>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+  <div id="rawwrap">
+    <p class="small muted" style="margin:4px 0 10px" id="rawnote"></p>
+    <div class="scroll"><table id="raw"></table></div>
+    <details style="margin-top:8px" id="alsowrap"><summary id="also"></summary><pre class="code" id="notesview" style="white-space:pre-wrap"></pre></details>
+  </div>
+</section>
+
+<style>
+.fl td:first-child{width:52px}.fl input[type=checkbox]{width:24px;height:24px;accent-color:var(--or)}
+.fl input[type=text]{width:100%;min-width:150px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}
+.fl tr.ok td{opacity:.55}.fl tr.ok td:first-child,.fl tr.ok td:last-child{opacity:1}
+.src{font-size:13px;color:var(--mute)}
+</style>
+<section class="card" id="s-qa">
+  <header><h2>QA findings <span id="qa-count"></span></h2></header>
+  <p class="small muted" style="margin-top:0">Status is recomputed from dates, not taken from the color owners reported. Acknowledge each finding and note how it was resolved. High findings block approval.</p>
+  <div class="scroll"><table class="fl stack" id="fl"></table></div>
+</section>
+
+<style>
+.ctrl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:16px}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}.sw input{width:22px;height:22px;accent-color:var(--or)}
+.doc{background:light-dark(#fff,#111214);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,36px)}
+.doc h3{font-size:26px;margin-bottom:6px}.doc h4{font-size:16px;margin:26px 0 8px}.doc ul,.doc ol{padding-left:20px;margin:8px 0}.doc li{margin:4px 0}
+.stamp{display:inline-block;font-weight:700;font-size:13px;padding:2px 10px;border-radius:6px;border:2px solid var(--a);color:var(--a)}.stamp.ok{border-color:var(--g);color:var(--g)}
+.head{font-size:19px;font-weight:500;margin:16px 0 6px}
+.mark{background:var(--hl);outline:2px solid var(--r);border-radius:3px;padding:0 2px}
+.guard{margin-top:24px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);font-size:15px}.guard.fail{border-color:var(--r);color:var(--r)}.guard.pass{border-color:var(--g);color:var(--g)}
+.empty{padding:36px 16px;text-align:center;border:2px dashed var(--line);border-radius:12px;color:var(--mute)}
+</style>
+<section class="card" id="s-draft">
+  <header><h2>Draft readout</h2></header>
+  <div class="ctrl">
+    <button class="btn pri" id="gen">Generate draft</button>
+    <label class="sw" title="Shows what happens when the model invents a figure"><input type="checkbox" id="sim"> Simulate an AI mistake</label>
+  </div>
+  <div id="doc"></div>
+</section>
+
+<style>
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.g2 h3{font-size:16px;margin:0 0 8px}
+.al td{padding:5px 8px}.al td:last-child{font-weight:500}
+@media(max-width:700px){.g2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="card" id="s-gov">
+  <header><h2>Governance <span>· what would leave the system, and what gets logged</span></h2></header>
+  <div class="g2">
+    <div>
+      <h3>What a model would see</h3>
+      <p class="small muted" style="margin-top:0">Only computed facts, never raw files. Names are swapped for aliases before a model call and restored after. This page uses the rule-based writer, so nothing is sent at all.</p>
+      <table class="al"><tbody id="alias"></tbody></table>
+      <details style="margin-top:6px"><summary>Payload sample (first 3 programs)</summary><pre class="code" id="payload"></pre></details>
+    </div>
+    <div>
+      <h3>Audit log entry <span class="small muted" id="evt"></span></h3>
+      <p class="small muted" style="margin-top:0">Written on every draft and approval. Holds hashes and metadata, not the data itself.</p>
+      <pre class="code" id="audit"></pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<style>
+aside{position:sticky;top:16px}
+.chk{list-style:none;padding:0;margin:16px 0}
+.chk li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.chk i{font-style:normal;font-weight:700;font-size:18px;line-height:1.3}.chk .y i{color:var(--g)}.chk .n i{color:var(--r)}
+.gate label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.gate input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+.gate .btn{width:100%;margin-top:12px}
+.okbox{margin-top:16px;padding:14px;border-radius:10px;border:2px solid var(--g);display:none}
+@media(max-width:900px){aside{position:static}}
+</style>
+<aside>
+  <section class="card gate">
+    <h2>Approval gate</h2>
+    <p class="small muted" style="margin:6px 0 0">The readout ships only when all three are true.</p>
+    <ul class="chk" id="chk"></ul>
+    <label for="who">Reviewer name</label>
+    <input id="who" type="text" autocomplete="name" placeholder="Your name">
+    <button class="btn pri" id="approve" disabled>Approve readout</button>
+    <div class="okbox" id="done">
+      <b class="Green">Approved</b> <span id="by" class="small"></span>
+      <button class="btn" id="copy">Copy readout as Markdown</button>
+      <p class="small muted" id="copied" style="margin:8px 0 0" aria-live="polite"></p>
+    </div>
+  </section>
+  <p class="small muted">This page runs the same rules as the Python pipeline, ported to JavaScript and checked to give identical results. The full app runs with Streamlit and can use Claude to write the summary.</p>
+</aside>
+</div></div>
+
+<script>
+// QBR Readout engine: a browser port of src/qbr_readout (ingest → analyze → QA → report).
+// Pure functions, no DOM. Mirrors the Python pipeline; parity is checked by test_parity.js.
+const QBR = (() => {
+  // ---------- CSV ----------
+  function parseCSV(text) {
+    text = String(text).replace(/^﻿/, '');
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    const nonEmpty = rows.filter(r => r.some(v => v.trim() !== ''));
+    if (!nonEmpty.length) return {header: [], records: []};
+    const header = nonEmpty[0].map(h => h.trim());
+    const records = nonEmpty.slice(1).map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? '').trim()])));
+    return {header, records};
+  }
+
+  // ---------- dates (UTC day numbers) ----------
+  const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function mk(y, m, d) {
+    const t = Date.UTC(y, m - 1, d), dt = new Date(t);
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return t / 86400000;
+  }
+  function monIdx(s) { const i = MON.indexOf(s.slice(0, 3).toLowerCase()); return i < 0 ? null : i + 1; }
+  function parseDate(s) {
+    if (!s) return null;
+    let m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return mk(+m[1], +m[2], +m[3]);
+    if ((m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/))) return mk(+m[1], +m[2], +m[3]);
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return mk(+m[3], +m[1], +m[2]);
+    if ((m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/))) { const mo = monIdx(m[1]); return mo ? mk(+m[3], mo, +m[2]) : null; }
+    if ((m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$/))) { const mo = monIdx(m[2]); return mo ? mk(+m[3], mo, +m[1]) : null; }
+    return null;
+  }
+  function fmt(day) { const d = new Date(day * 86400000); return `${MONTH_ABBR[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, '0')}`; }
+  function iso(day) { return new Date(day * 86400000).toISOString().slice(0, 10); }
+
+  // ---------- ingest ----------
+  const STATUS = {green:'Green', g:'Green', amber:'Amber', a:'Amber', yellow:'Amber', y:'Amber', red:'Red', r:'Red'};
+  const TRACKER_REQUIRED = ['program_id','program','owner','milestone','planned_date','forecast_date','actual_date','reported_status'];
+  const KPI_REQUIRED = ['month','program_id','kpi','unit','direction','target','actual'];
+  const DATE_COLS = ['planned_date','forecast_date','actual_date'];
+
+  function missingCols(header, required) { return required.filter(c => !header.includes(c)); }
+
+  function loadTracker(text) {
+    const {header, records} = parseCSV(text);
+    const missing = missingCols(header, TRACKER_REQUIRED);
+    if (missing.length) throw new Error(`Tracker is missing column(s): ${missing.join(', ')}`);
+    return records.map((r, i) => {
+      const row = {...r, source_row: i + 2, risk_note: r.risk_note ?? '', workstream: r.workstream ?? ''};
+      row.reported_status_raw = r.reported_status;
+      row.reported_status = STATUS[r.reported_status.toLowerCase()] ?? null;
+      for (const c of DATE_COLS) { row[c + '_raw'] = r[c]; row[c] = parseDate(r[c]); }
+      return row;
+    });
+  }
+  const NUMRE = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+  const toNum = s => (s && NUMRE.test(s)) ? Number(s) : null;
+  function loadKpis(text) {
+    if (!text) return [];
+    const {header, records} = parseCSV(text);
+    const missing = missingCols(header, KPI_REQUIRED);
+    if (missing.length) throw new Error(`KPI file is missing column(s): ${missing.join(', ')}`);
+    return records.map((r, i) => ({...r, source_row: i + 2, actual_raw: r.actual, target: toNum(r.target), actual: toNum(r.actual)}));
+  }
+
+  const NOTE_PATTERNS = [
+    ['decision_needed', /^-\s*Decision needed:\s*(.+)$/i],
+    ['decision', /^-\s*Decision:\s*(.+)$/i],
+    ['action', /^-\s*Action:\s*(.+)$/i],
+    ['blocker', /^-\s*Blocker:\s*(.+)$/i],
+  ];
+  function parseNotes(notes) {
+    const items = [];
+    for (const [name, text] of notes) {
+      const dm = name.match(/(\d{4}-\d{2}-\d{2})/), date = dm ? dm[1] : '';
+      for (let line of String(text).split(/\r?\n/)) {
+        line = line.trim();
+        for (const [kind, re] of NOTE_PATTERNS) {
+          const m = line.match(re); if (!m) continue;
+          const body = m[1].trim(), pid = body.match(/\b(P-\d{2})\b/);
+          const owner = kind === 'action' && body.includes(' to ') ? body.split(' to ')[0].trim() : null;
+          items.push({date, source: name, kind, program_id: pid ? pid[1] : null, text: body, owner});
+          break;
+        }
+      }
+    }
+    return items;
+  }
+
+  // ---------- analyze ----------
+  const RAG = {Green: 0, Amber: 1, Red: 2};
+  function deriveSchedule(tracker, asOf, t = {amber: 0, red: 14}) {
+    return tracker.map(r => {
+      const {planned_date: p, forecast_date: f, actual_date: a} = r;
+      const out = {...r};
+      if (p == null) return Object.assign(out, {slip_days: null, derived_status: 'Unknown', evidence: 'Planned date missing or unreadable'});
+      if (a != null) {
+        const slip = a - p;
+        return Object.assign(out, {slip_days: slip, derived_status: 'Complete',
+          evidence: slip > 0 ? `Done ${fmt(a)}, ${slip} days late` : `Done ${fmt(a)}, on time`});
+      }
+      let expected = f != null ? f : p;
+      if (p < asOf) expected = Math.max(expected, asOf);
+      const slip = expected - p;
+      const status = slip > t.red ? 'Red' : slip > t.amber ? 'Amber' : 'Green';
+      const evidence = p < asOf ? `Open, ${asOf - p} days past planned ${fmt(p)}`
+        : slip > 0 ? `Forecast ${fmt(expected)}, ${slip} days after planned ${fmt(p)}` : `On plan for ${fmt(p)}`;
+      return Object.assign(out, {slip_days: slip, derived_status: status, evidence});
+    });
+  }
+  const num = x => x == null ? null : (Number.isInteger(x) ? x : Math.round(x * 10) / 10);
+  const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  function dedupe(rows, keyFn) { const seen = new Set(); return rows.map(r => { const k = keyFn(r), d = seen.has(k); seen.add(k); return d; }); }
+
+  function summarizeKpis(kpis) {
+    const dup = dedupe(kpis, r => JSON.stringify([r.month, r.program_id, r.kpi]));
+    const clean = kpis.filter((_, i) => !dup[i]);
+    const groups = new Map();
+    for (const r of clean) { const k = JSON.stringify([r.program_id, r.kpi]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+    const keys = [...groups.keys()].sort((a, b) => { const [p1, k1] = JSON.parse(a), [p2, k2] = JSON.parse(b); return cmp(p1, p2) || cmp(k1, k2); });
+    const rows = [];
+    for (const k of keys) {
+      const g = groups.get(k).slice().sort((a, b) => cmp(a.month, b.month));
+      const rep = g.filter(r => r.actual != null);
+      if (!rep.length) continue;
+      const latest = rep[rep.length - 1], prior = rep.length > 1 ? rep[rep.length - 2] : null;
+      const higher = latest.direction === 'higher_is_better';
+      const met = higher ? latest.actual >= latest.target : latest.actual <= latest.target;
+      let trend = 'n/a';
+      if (prior) { const d = latest.actual - prior.actual; trend = d === 0 ? 'flat' : ((higher ? d > 0 : d < 0) ? 'improving' : 'worsening'); }
+      rows.push({program_id: latest.program_id, kpi: latest.kpi, unit: latest.unit, month: latest.month,
+        target: num(latest.target), actual: num(latest.actual), prior: prior ? num(prior.actual) : null,
+        met: !!met, trend, latest_month_missing: latest.month !== g[g.length - 1].month, source_row: latest.source_row});
+    }
+    return rows;
+  }
+
+  // ---------- QA ----------
+  const SEV = {High: 0, Medium: 1, Low: 2};
+  function runChecks(schedule, kpis, notes) {
+    const found = [];
+    const add = (severity, check, program_id, detail, source, suggested_fix) => found.push({severity, check, program_id, detail, source, suggested_fix});
+    const rawKey = r => JSON.stringify(Object.keys(r).filter(k => k !== 'source_row').sort().map(k => [k, r[k]]));
+    const dup = dedupe(schedule, rawKey);
+    schedule.forEach((r, i) => { if (dup[i]) add('Low', 'Duplicate row', r.program_id, 'Exact duplicate of an earlier tracker row', `program_tracker.csv row ${r.source_row}`, 'Dropped automatically; remove from the source tracker'); });
+    const kdup = dedupe(kpis, r => JSON.stringify([r.month, r.program_id, r.kpi]));
+    kpis.forEach((r, i) => { if (kdup[i]) add('Low', 'Duplicate row', r.program_id, `${r.kpi} for ${r.month} appears twice`, `kpi_monthly.csv row ${r.source_row}`, 'Dropped automatically; remove from the KPI file'); });
+
+    const unique = schedule.filter((_, i) => !dup[i]);
+    for (const r of unique) {
+      const pid = r.program_id, row = `program_tracker.csv row ${r.source_row}`;
+      if (!r.owner) add('High', 'Missing owner', pid, `'${r.program}' has no named owner`, row, 'Name an accountable owner before the review');
+      for (const c of DATE_COLS) if (r[c + '_raw'] && r[c] == null) add('Medium', 'Unreadable date', pid, `${c} = '${r[c + '_raw']}' could not be parsed`, row, 'Use YYYY-MM-DD');
+      if (r.reported_status_raw && r.reported_status == null) add('Medium', 'Unknown status', pid, `Status '${r.reported_status_raw}' is not Green/Amber/Red`, row, 'Use Green, Amber or Red');
+      const rep = r.reported_status, der = r.derived_status;
+      if (der in RAG && rep in RAG && RAG[der] > RAG[rep]) {
+        const gap = RAG[der] - RAG[rep];
+        add(gap >= 2 ? 'High' : 'Medium', 'Status mismatch', pid, `Reported ${rep}, but dates say ${der} (${r.evidence})`, row, `Confirm with the owner and report ${der}, or update the forecast date`);
+      }
+      if (der === 'Complete' && (r.slip_days || 0) > 0 && rep === 'Green')
+        add('Medium', 'Late completion reported Green', pid, `Milestone finished ${r.slip_days} days late but stayed Green`, row, 'Note the slip and its cause in the readout');
+    }
+    kpis.forEach((r, i) => { if (!kdup[i] && r.actual == null && !r.actual_raw) add('Medium', 'Missing KPI value', r.program_id, `${r.kpi} has no actual for ${r.month}`, `kpi_monthly.csv row ${r.source_row}`, 'Get the value from the owner, or show the prior month'); });
+
+    const statusBy = {}; unique.forEach(r => { statusBy[r.program_id] = r.reported_status; });
+    const flagged = new Set();
+    for (const it of notes) {
+      if (it.kind === 'blocker' && it.program_id && statusBy[it.program_id] === 'Green') {
+        const key = it.program_id + '|' + it.source;
+        if (!flagged.has(key)) { flagged.add(key); add('Medium', 'Notes contradict tracker', it.program_id, `Blocker logged in notes while tracker says Green: "${it.text}"`, it.source, 'Check whether the blocker is resolved; if not, downgrade status'); }
+      }
+    }
+    found.sort((a, b) => (SEV[a.severity] - SEV[b.severity]) || cmp(a.program_id, b.program_id) || cmp(a.check, b.check));
+    return found.map((f, i) => ({id: `E-${String(i + 1).padStart(2, '0')}`, ...f}));
+  }
+
+  // ---------- report ----------
+  function buildFacts(schedule, kpiSummary, notes, findings, asOf) {
+    const seen = new Set(), programs = [];
+    for (const r of schedule) {
+      const k = JSON.stringify([r.program_id, r.milestone]); if (seen.has(k)) continue; seen.add(k);
+      programs.push({id: r.program_id, program: r.program, owner: r.owner || 'UNASSIGNED', milestone: r.milestone,
+        reported_status: r.reported_status || 'Unknown', derived_status: r.derived_status,
+        slip_days: r.slip_days, evidence: r.evidence, risk_note: r.risk_note});
+    }
+    const top = programs.filter(p => p.derived_status === 'Red' || p.derived_status === 'Amber')
+      .sort((a, b) => ((a.derived_status !== 'Red') - (b.derived_status !== 'Red')) || ((b.slip_days || 0) - (a.slip_days || 0)));
+    const counts = {}; programs.forEach(p => { counts[p.derived_status] = (counts[p.derived_status] || 0) + 1; });
+    const behind = programs.filter(p => (p.derived_status === 'Red' || p.derived_status === 'Amber') && p.reported_status === 'Green').map(p => p.id);
+    const d = new Date(asOf * 86400000), month = d.getUTCMonth() + 1;
+    return {
+      as_of: iso(asOf), quarter: `Q${Math.floor((month - 1) / 3) + 1} ${d.getUTCFullYear()}`,
+      status_counts: counts, reported_green_but_behind: {count: behind.length, ids: behind},
+      programs, top_risks: top.slice(0, 5), kpis: kpiSummary,
+      decisions_needed: notes.filter(n => n.kind === 'decision_needed'),
+      decisions: notes.filter(n => n.kind === 'decision'),
+      blockers: notes.filter(n => n.kind === 'blocker'),
+      actions: notes.filter(n => n.kind === 'action'),
+      open_findings: findings.filter(f => f.severity === 'High' || f.severity === 'Medium'),
+    };
+  }
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+  function ruleNarrative(f) {
+    const c = f.status_counts, total = Object.values(c).reduce((a, b) => a + b, 0);
+    const headline = `${c.Complete || 0} of ${total} milestones are complete; ${c.Red || 0} are Red and ${c.Amber || 0} Amber based on actual dates.`;
+    const summary = f.top_risks.filter(p => p.derived_status === 'Red').slice(0, 3)
+      .map(p => `[${p.id}] ${p.program}: ${p.evidence[0].toLowerCase() + p.evidence.slice(1)}. Reported ${p.reported_status}.`);
+    const b = f.reported_green_but_behind;
+    if (b.count) summary.push(`${b.count} programs reported Green are behind plan: ${b.ids.map(i => `[${i}]`).join(', ')}.`);
+    const asks = f.decisions_needed.map(n => cap(n.text));
+    f.programs.filter(p => p.owner === 'UNASSIGNED').forEach(p => asks.push(`Name an owner for ${p.program} [${p.id}].`));
+    return {headline, summary, asks: asks.slice(0, 3)};
+  }
+  const NUM = /(?<![\w-])\d+(?:\.\d+)?/g;
+  function unverified(n, facts) {
+    const allowed = new Set(JSON.stringify(facts).match(NUM) || []);
+    const vals = Object.values(facts.status_counts);
+    vals.forEach(v => allowed.add(String(v))); allowed.add(String(vals.reduce((a, b) => a + b, 0)));
+    const text = [n.headline, ...n.summary, ...n.asks].join(' ').replace(/\[P-\d{2}\]|P-\d{2}/g, '');
+    return [...new Set(text.match(NUM) || [])].filter(x => !allowed.has(x)).sort();
+  }
+
+  // ---------- governance ----------
+  function aliases(facts) {
+    const names = [...facts.programs.map(p => p.owner), ...facts.actions.map(a => a.owner || '')];
+    const clean = [...new Set(names.map(n => (n || '').trim()).filter(n => n && n !== 'UNASSIGNED'))]
+      .sort((a, b) => cmp(a.toLowerCase(), b.toLowerCase()));
+    const label = i => { let s = '', n = i + 1; while (n) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+    return Object.fromEntries(clean.map((n, i) => [n, `Owner ${label(i)}`]));
+  }
+  function mask(obj, map) {
+    const keys = Object.keys(map).sort((a, b) => b.length - a.length);
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const sub = s => keys.reduce((t, k) => t.replace(new RegExp(`\\b${esc(k)}\\b`, 'g'), map[k]), s);
+    const walk = o => typeof o === 'string' ? sub(o) : Array.isArray(o) ? o.map(walk) : (o && typeof o === 'object') ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, walk(v)])) : o;
+    return walk(obj);
+  }
+
+  // ---------- markdown readout ----------
+  function readoutMd(f, n, findings, review = {}, runId = '', source = 'Rule-based (in-browser)') {
+    const L = [];
+    const bad = unverified(n, f);
+    L.push(`# ${f.quarter} QBR Readout: Program Portfolio`, '');
+    L.push(`**As of ${f.as_of}** · Status: ${review.approved ? `**Approved by ${review.reviewer || 'reviewer'}**` : '**DRAFT (not yet reviewed)**'} · Narrative: ${source}`, '');
+    L.push('## Headline', n.headline, '', ...n.summary.map(s => `- ${s}`), '');
+    L.push('## Decisions and help needed', ...(n.asks.length ? n.asks.map((a, i) => `${i + 1}. ${a}`) : ['None this quarter.']), '');
+    L.push('## Portfolio health', '| Status | Milestones |', '|---|---|', ...Object.entries(f.status_counts).map(([k, v]) => `| ${k} | ${v} |`), '');
+    L.push('## Program status', '| ID | Program | Owner | Milestone | Reported | Actual (from dates) | Evidence |', '|---|---|---|---|---|---|---|');
+    f.programs.forEach(p => { const off = (p.derived_status === 'Red' || p.derived_status === 'Amber') && p.reported_status !== p.derived_status;
+      L.push(`| ${p.id} | ${p.program} | ${p.owner} | ${p.milestone} | ${p.reported_status} | ${off ? `**${p.derived_status}**` : p.derived_status} | ${p.evidence} |`); });
+    L.push('', '## Top risks', ...(f.top_risks.length ? f.top_risks.map(p => `- **[${p.id}] ${p.program}** (${p.derived_status}): ${p.evidence}.${p.risk_note ? ` ${p.risk_note}.` : ''}`) : ['- No open risks.']), '');
+    if (f.kpis.length) {
+      L.push('## KPIs (latest reported month)', '| ID | KPI | Month | Target | Actual | Prior | Met? | Trend |', '|---|---|---|---|---|---|---|---|');
+      f.kpis.forEach(k => L.push(`| ${k.program_id} | ${k.kpi} | ${k.month}${k.latest_month_missing ? ' ⚠️ latest missing' : ''} | ${k.target} ${k.unit} | ${k.actual} ${k.unit} | ${k.prior ?? '–'} | ${k.met ? 'Yes' : 'No'} | ${k.trend} |`));
+      L.push('');
+    }
+    if (f.actions.length) L.push('## Open actions (from meeting notes)', ...f.actions.map(a => `- ${a.date}: ${a.text}`), '');
+    L.push('---', '## Review log', `*Intended use: ${INTENDED_USE}*`, '', `Run \`${runId}\` · Narrative: ${source}`, '');
+    L.push(bad.length ? `⚠️ **Numbers in the narrative not found in the source data: ${bad.join(', ')}.** Check before sending.` : '✅ Every number in the narrative matches the source data.', '');
+    L.push(`Data quality findings (${findings.length}):`);
+    findings.forEach(x => L.push(`- ${x.id} · ${x.severity} · ${x.check} · ${x.program_id}: ${x.detail} (${x.source})${review.notes && review.notes[x.id] ? ` → Reviewer: ${review.notes[x.id]}` : ''}`));
+    return L.join('\n') + '\n';
+  }
+  const INTENDED_USE = 'Summarize program and milestone status for leadership review. Not for evaluating, ranking or making decisions about individual people.';
+
+  // ---------- run ----------
+  function run({trackerText, kpiText = '', notes = [], asOf}) {
+    const asOfDay = typeof asOf === 'number' ? asOf : parseDate(asOf);
+    if (asOfDay == null) throw new Error('Report date is not a valid date');
+    const tracker = loadTracker(trackerText);
+    if (!tracker.length) throw new Error('Tracker has no data rows');
+    const kpiRaw = loadKpis(kpiText);
+    const noteItems = parseNotes(notes);
+    const schedule = deriveSchedule(tracker, asOfDay);
+    const findings = runChecks(schedule, kpiRaw, noteItems);
+    const kpiSummary = summarizeKpis(kpiRaw);
+    const facts = buildFacts(schedule, kpiSummary, noteItems, findings, asOfDay);
+    const narrative = ruleNarrative(facts);
+    const al = aliases(facts);
+    const payload = {quarter: facts.quarter, as_of: facts.as_of, status_counts: facts.status_counts,
+      reported_green_but_behind: facts.reported_green_but_behind, programs: facts.programs, kpis: facts.kpis,
+      decisions_needed: facts.decisions_needed.map(({source, ...x}) => x), blockers: facts.blockers.map(({source, ...x}) => x)};
+    return {tracker, kpiRaw, notes: noteItems, schedule, findings, facts, narrative, aliases: al, masked: mask(payload, al)};
+  }
+
+  return {parseCSV, parseDate, run, unverified, readoutMd, mask, aliases, INTENDED_USE, TRACKER_REQUIRED, KPI_REQUIRED};
+})();
+if (typeof module !== 'undefined') module.exports = QBR;
+
+</script>
+<script>
+{
+const SAMPLE = {"tracker": "program_id,program,owner,workstream,milestone,planned_date,forecast_date,actual_date,reported_status,risk_note\nP-01,New Retailer Onboarding (West Region),Maria Chen,Retail Ops,EDI integration live,2026-10-15,2026-10-14,2026-10-14,Green,\nP-02,Demand Forecast Process Redesign,David Kim,Sales Planning,New forecast cadence adopted,10/31/2026,11/21/2026,,Green,Finance sign-off on new input template still pending\nP-03,International Expansion - Mexico,,International,Distributor contract signed,2026-11-01,2026-11-08,,amber,Legal review of distributor terms running long\nP-04,Partner Onboarding Playbook,Priya Patel,Retail Ops,Playbook v1 published,Nov 15 2026,2026-11-15,2026-11-13,G,\nP-05,Allocation Tool Upgrade (Anaplan),Tom Rivera,Systems,UAT complete,2026-11-20,2026-12-19,,Amber,Vendor patch required before UAT can close; IT capacity constrained\nP-06,Retail Data Feed Automation,Sara Lopez,Systems,Automated weekly sell-through feed,2026-12-01,2026-12-01,,Green,\nP-07,Canada Returns Process Standardization,James Park,International,New returns SOP rolled out,2026-09-30,2026-09-30,2026-10-21,Green,Rolled out late after regional training delay\nP-08,QBR Reporting Automation,Maria Chen,PMO,Automated QBR draft in production,2026-12-15,2026-12-15,,green,\nP-08,QBR Reporting Automation,Maria Chen,PMO,Automated QBR draft in production,2026-12-15,2026-12-15,,green,\n", "kpi": "month,program_id,kpi,unit,direction,target,actual\n2026-10,P-02,Forecast accuracy,%,higher_is_better,85,78\n2026-11,P-02,Forecast accuracy,%,higher_is_better,85,80\n2026-12,P-02,Forecast accuracy,%,higher_is_better,85,82\n2026-10,P-01,Retailer onboarding lead time,days,lower_is_better,30,41\n2026-11,P-01,Retailer onboarding lead time,days,lower_is_better,30,36\n2026-12,P-01,Retailer onboarding lead time,days,lower_is_better,30,33\n2026-10,P-05,Allocation cycle time,days,lower_is_better,5,7\n2026-11,P-05,Allocation cycle time,days,lower_is_better,5,7\n2026-12,P-05,Allocation cycle time,days,lower_is_better,5,\n2026-10,P-06,Manual report hours per week,hours,lower_is_better,4,12\n2026-11,P-06,Manual report hours per week,hours,lower_is_better,4,10\n2026-12,P-06,Manual report hours per week,hours,lower_is_better,4,9\n2026-10,P-07,Return processing time,days,lower_is_better,7,9\n2026-11,P-07,Return processing time,days,lower_is_better,7,7\n2026-12,P-07,Return processing time,days,lower_is_better,7,6\n2026-12,P-07,Return processing time,days,lower_is_better,7,6\n", "notes": [["2026-10-07_ops-review.md", "# Sales & Retail Ops Review \u2014 Oct 7, 2026\n\nAttendees: Maria Chen, David Kim, Tom Rivera, Sara Lopez, Finance (Alex), IT (Jordan)\n\n- Mexico distributor shortlist down to two. Legal wants to review terms before we commit.\n- Decision: P-04 playbook will cover distributors as well as retailers.\n- Action: David Kim to send the new forecast input template to Finance by Oct 14 (P-02)\n- Action: Tom Rivera to confirm UAT scope with the Anaplan vendor (P-05)\n- Blocker: Canada returns training for regional teams slipped because the trainer was out (P-07)\n"], ["2026-11-04_ops-review.md", "# Sales & Retail Ops Review \u2014 Nov 4, 2026\n\nAttendees: Maria Chen, David Kim, Priya Patel, Tom Rivera, Legal (Dana)\n\n- Forecast template is with Finance but no sign-off yet. David says the team \"is basically on track\".\n- Legal still reviewing Mexico distributor terms. Nobody has picked up ownership of P-03 since Luis left.\n- Blocker: Anaplan vendor says a patch is needed before UAT can close (P-05)\n- Decision: Push Anaplan go-live out of the holiday freeze window; revisit date in January (P-05)\n- Action: Maria Chen to find a new owner for the Mexico program (P-03)\n- Action: Priya Patel to publish playbook v1 by Nov 15 (P-04)\n"], ["2026-12-02_ops-review.md", "# Sales & Retail Ops Review \u2014 Dec 2, 2026\n\nAttendees: Maria Chen, David Kim, Sara Lopez, Tom Rivera, Finance (Alex)\n\n- Playbook v1 published two days early. Two new retailers are already using it.\n- Sell-through feed automation went to test on Dec 1; first automated run looked clean.\n- Finance raised concerns that the new forecast template changes the input timeline for regional sales.\n- Decision needed: approve one-time IT contractor budget so the Anaplan patch can be tested before the freeze (P-05)\n- Action: David Kim to walk Finance through the new input timeline (P-02)\n- Action: Sara Lopez to report first-month hours saved from the automated feed (P-06)\n- Blocker: Mexico program still has no named owner (P-03)\n"]]};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+async function sha256(text) {
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { return '(unavailable in this browser)'; }
+}
+
+let mode = 'sample';
+const own = {tracker: null, kpi: null, notes: [], names: {}};
+let D = null, IN = null;  // D: engine result, IN: inputs used
+const st = {ack: {}, note: {}, drafted: false, sim: false, approved: false};
+let RUN = 'demo-' + Math.random().toString(16).slice(2, 10), HASH = {};
+$('use').textContent = QBR.INTENDED_USE;
+
+// ---------- load + run ----------
+function inputs() {
+  if (mode === 'sample') return {trackerText: SAMPLE.tracker, kpiText: SAMPLE.kpi, notes: SAMPLE.notes, asOf: '2026-12-08', label: 'Sales & Retail Ops Portfolio', sample: true};
+  if (!own.tracker) return null;
+  return {trackerText: own.tracker, kpiText: own.kpi || '', notes: own.notes, asOf: $('asof').value || todayISO(), label: 'Program Portfolio', sample: false};
+}
+const storeKey = () => 'qbr-' + hashStr(JSON.stringify([IN.trackerText, IN.kpiText, IN.notes, IN.asOf]));
+function loadReview() {
+  st.ack = {}; st.note = {}; st.drafted = false; st.approved = false;
+  try { const s = JSON.parse(localStorage.getItem(storeKey()) || 'null'); if (s) { st.ack = s.ack || {}; st.note = s.note || {}; } } catch (e) {}
+}
+const save = () => { try { localStorage.setItem(storeKey(), JSON.stringify({ack: st.ack, note: st.note})); } catch (e) {} };
+
+async function recompute() {
+  $('err').style.display = 'none';
+  IN = inputs();
+  if (!IN) { D = null; renderAll(); return; }
+  try { D = QBR.run(IN); }
+  catch (e) { D = null; $('err').textContent = e.message + '. Check the file against the template under "File formats and templates".'; $('err').style.display = 'block'; renderAll(); return; }
+  RUN = (IN.sample ? 'demo-' : 'local-') + Math.random().toString(16).slice(2, 10);
+  loadReview();
+  $('gen').textContent = 'Generate draft';
+  renderAll();
+  HASH = {program_tracker: await sha256(IN.trackerText), kpi_monthly: IN.kpiText ? await sha256(IN.kpiText) : null,
+          meeting_notes: await sha256(IN.notes.map(([n, t]) => `## ${n}\n${t}`).join('\n\n'))};
+  drawAudit();
+}
+
+// ---------- mode + files ----------
+function setMode(m) {
+  mode = m;
+  $('m-sample').setAttribute('aria-pressed', m === 'sample'); $('m-own').setAttribute('aria-pressed', m === 'own');
+  $('own').hidden = m !== 'own';
+  if (m === 'own' && !$('asof').value) $('asof').value = todayISO();
+  recompute();
+}
+$('m-sample').addEventListener('click', () => setMode('sample'));
+$('m-own').addEventListener('click', () => setMode('own'));
+async function readFiles(kind, files) {
+  files = [...files]; if (!files.length) return;
+  if (kind === 'notes') { own.notes = await Promise.all(files.map(async f => [f.name, await f.text()])); own.names.notes = files.map(f => f.name).join(', '); }
+  else { own[kind] = await files[0].text(); own.names[kind] = files[0].name; }
+  $('n-' + kind).textContent = '✓ ' + own.names[kind];
+  recompute();
+}
+for (const k of ['tracker', 'kpi', 'notes']) {
+  $('f-' + k).addEventListener('change', e => readFiles(k, e.target.files));
+  const dz = $('d-' + k);
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); readFiles(k, e.dataTransfer.files); });
+}
+$('asof').addEventListener('change', recompute);
+$('clear').addEventListener('click', () => {
+  Object.assign(own, {tracker: null, kpi: null, notes: [], names: {}});
+  for (const k of ['tracker', 'kpi', 'notes']) { $('f-' + k).value = ''; $('n-' + k).textContent = ''; }
+  recompute();
+});
+const TEMPL = {
+  tracker: 'program_id,program,owner,workstream,milestone,planned_date,forecast_date,actual_date,reported_status,risk_note\nP-01,Example program,Alex Lee,Ops,First milestone,2026-11-15,2026-11-30,,Green,Waiting on vendor\n',
+  kpi: 'month,program_id,kpi,unit,direction,target,actual\n2026-11,P-01,Cycle time,days,lower_is_better,5,7\n2026-12,P-01,Cycle time,days,lower_is_better,5,6\n',
+  notes: '# Ops review — 2026-12-02\n- Decision: Move go-live after the holiday freeze (P-01)\n- Decision needed: Approve contractor budget for testing (P-01)\n- Action: Alex Lee to confirm the new date with the vendor (P-01)\n- Blocker: Vendor patch not yet delivered (P-01)\n',
+};
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(TEMPL[b.dataset.copy]); $('copymsg').textContent = 'Copied.'; }
+  catch (e) { $('copymsg').textContent = 'Copy was blocked; use the GitHub sample files instead.'; }
+}));
+
+// ---------- render ----------
+function stage() { return st.approved ? 4 : st.drafted ? 3 : 2; }
+function drawScale() {
+  const s = D ? stage() : -1;
+  const rows = D ? D.tracker.length + D.kpiRaw.length : 0, files = IN ? 1 + (IN.kpiText ? 1 : 0) + IN.notes.length : 0;
+  const S = [['Ingest', D ? `${files} files, ${rows} rows` : 'waiting for a tracker'], ['Analyze', D ? `${D.facts.programs.length} milestones re-scored` : '–'],
+    ['QA check', D ? `${D.findings.length} findings` : '–'], ['Draft', 'summary from facts'], ['Approved', 'person signs off']];
+  $('track').innerHTML = S.map((x, i) => `<div class="tick ${i <= s ? 'on' : ''}"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+  $('ptr').style.left = (Math.max(s, 0) * 20) + '%'; $('ptr').style.visibility = D ? 'visible' : 'hidden';
+}
+const VALID = new Set(['green', 'g', 'amber', 'a', 'yellow', 'y', 'red', 'r']);
+function drawRaw() {
+  $('rawwrap').hidden = !D;
+  if (!D) { $('data-sub').textContent = mode === 'own' ? '· add a tracker CSV to start' : ''; return; }
+  $('data-sub').textContent = IN.sample ? '· synthetic sample, as of Dec 8, 2026' : `· your files, as of ${D.facts.as_of}`;
+  $('rawnote').textContent = IN.sample
+    ? 'Synthetic data for a fictional portfolio. Highlighted cells are problems the pipeline has to handle: mixed date formats, a missing owner, inconsistent status labels and a duplicate row.'
+    : 'Your tracker as loaded. Highlighted cells need attention: dates not in YYYY-MM-DD form, missing owners, non-standard status labels or duplicate rows.';
+  const {records} = QBR.parseCSV(IN.trackerText);
+  const cols = ['program_id', 'program', 'owner', 'milestone', 'planned_date', 'forecast_date', 'actual_date', 'reported_status'];
+  const heads = ['ID', 'Program', 'Owner', 'Milestone', 'Planned', 'Forecast', 'Actual', 'Status'];
+  const seen = new Set();
+  $('raw').innerHTML = '<thead><tr>' + heads.map(h => `<th>${h}</th>`).join('') + '</tr></thead><tbody>' + records.map(r => {
+    const k = JSON.stringify(r), dup = seen.has(k); seen.add(k);
+    return '<tr>' + cols.map(c => {
+      const v = r[c] ?? '';
+      const bad = dup || (c === 'owner' && !v) || (c.endsWith('date') && v && (QBR.parseDate(v) == null || !/^\d{4}-\d{2}-\d{2}$/.test(v))) || (c === 'reported_status' && v && !['Green', 'Amber', 'Red'].includes(v)) || (c === 'reported_status' && v && !VALID.has(v.toLowerCase()));
+      return `<td class="${bad ? 'bad' : ''}${c === 'program_id' || c.endsWith('date') ? ' id' : ''}">${v ? esc(v) : '<span class="muted">(blank)</span>'}</td>`;
+    }).join('') + '</tr>';
+  }).join('') + '</tbody>';
+  const nk = D.kpiRaw.length, nn = IN.notes.length;
+  $('alsowrap').hidden = !nk && !nn;
+  $('also').textContent = `Also loaded: ${nk} KPI row${nk === 1 ? '' : 's'} and ${nn} meeting note${nn === 1 ? '' : 's'} (${D.notes.length} tagged lines)`;
+  $('notesview').textContent = D.notes.length ? D.notes.map(n => `${n.date || n.source} · ${n.kind}: ${n.text}`).join('\n') : 'No tagged lines found in the notes.';
+}
+function drawFindings() {
+  if (!D) { $('qa-count').textContent = ''; $('fl').innerHTML = ''; return; }
+  const ackd = D.findings.filter(f => st.ack[f.id]).length;
+  $('qa-count').textContent = D.findings.length ? `· ${ackd} of ${D.findings.length} acknowledged` : '· none found';
+  $('fl').innerHTML = D.findings.length ? '<thead><tr><th>Ack</th><th>Severity</th><th>Finding</th><th>Source</th><th>Resolution note</th></tr></thead><tbody>' +
+    D.findings.map(f => `<tr class="${st.ack[f.id] ? 'ok' : ''}">
+      <td><input type="checkbox" data-ack="${esc(f.id)}" ${st.ack[f.id] ? 'checked' : ''} aria-label="Acknowledge ${esc(f.id)}"></td>
+      <td><span class="chip ${esc(f.severity)}">${esc(f.severity)}</span></td>
+      <td><b>${esc(f.id)} · ${esc(f.check)} · ${esc(f.program_id)}</b><br>${esc(f.detail)}<br><span class="small muted">Fix: ${esc(f.suggested_fix)}</span></td>
+      <td class="src">${esc(f.source)}</td>
+      <td><input type="text" data-note="${esc(f.id)}" value="${esc(st.note[f.id] || '')}" placeholder="e.g. Confirmed with owner"></td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="Green">No data-quality problems found.</td></tr></tbody>';
+}
+$('fl').addEventListener('change', e => { const id = e.target.dataset.ack; if (!id) return; st.ack[id] = e.target.checked; st.approved = false; save(); drawFindings(); update(); });
+$('fl').addEventListener('input', e => { const id = e.target.dataset.note; if (!id) return; st.note[id] = e.target.value; st.approved = false; save(); update(false); });
+
+let FAKE = '';
+function narrative() {
+  const n = D.narrative;
+  if (!st.sim) return n;
+  if (!FAKE) { let x = 97.3; while (QBR.unverified({headline: String(x), summary: [], asks: []}, D.facts).length === 0) x += 1.1; FAKE = ` Forecast accuracy jumped to ${x.toFixed(1)}% this quarter.`; }
+  return {...n, headline: n.headline + FAKE};
+}
+function markNums(s, bad) { let out = esc(s); bad.forEach(b => { out = out.replace(new RegExp(`(?<![\\w-])${b.replace('.', '\\.')}(?![\\d.])`, 'g'), `<span class="mark">${b}</span>`); }); return out; }
+function drawDoc() {
+  if (!D) { $('doc').innerHTML = '<div class="empty">Load a tracker to generate a readout.</div>'; return; }
+  if (!st.drafted) { $('doc').innerHTML = '<div class="empty">Click <b>Generate draft</b> to write the executive summary from the computed facts.</div>'; return; }
+  const F = D.facts, n = narrative(), bad = QBR.unverified(n, F), who = $('who').value.trim();
+  const stamp = st.approved ? `<span class="stamp ok">Approved by ${esc(who)}</span>` : '<span class="stamp">Draft, not yet reviewed</span>';
+  const counts = Object.entries(F.status_counts).map(([k, v]) => `<span class="chip ${esc(k)}">${esc(k)} ${v}</span>`).join(' ');
+  const progs = F.programs.map(p => { const off = ['Red', 'Amber'].includes(p.derived_status) && p.reported_status !== p.derived_status;
+    return `<tr><td class="id">${esc(p.id)}</td><td>${esc(p.program)}</td><td>${p.owner === 'UNASSIGNED' ? '<b class="Red">Unassigned</b>' : esc(p.owner)}</td><td><span class="chip ${esc(p.reported_status)}">${esc(p.reported_status)}</span></td><td>${off ? '<b>' : ''}<span class="chip ${esc(p.derived_status)}">${esc(p.derived_status)}</span>${off ? '</b>' : ''}</td><td>${esc(p.evidence)}</td></tr>`; }).join('');
+  const kpis = F.kpis.map(k => `<tr><td class="id">${esc(k.program_id)}</td><td>${esc(k.kpi)}${k.latest_month_missing ? ' <span class="small Amber">(latest month missing)</span>' : ''}</td><td class="n">${esc(k.target)} ${esc(k.unit)}</td><td class="n">${esc(k.actual)} ${esc(k.unit)}</td><td>${k.met ? '<span class="Green">Met</span>' : '<span class="Red">Missed</span>'}</td><td>${esc(k.trend)}</td></tr>`).join('');
+  const risks = F.top_risks.map(p => `<li><b>[${esc(p.id)}] ${esc(p.program)}</b> <span class="chip ${esc(p.derived_status)}">${esc(p.derived_status)}</span> ${esc(p.evidence)}.${p.risk_note ? ' ' + esc(p.risk_note) + '.' : ''}</li>`).join('');
+  $('doc').innerHTML = `<article class="doc">
+    <div>${stamp} <span class="small muted">As of ${esc(F.as_of)} · Narrative: rule-based writer</span></div>
+    <h3 style="margin-top:12px">${esc(F.quarter)} QBR: ${esc(IN.label)}</h3>
+    <p class="head">${markNums(n.headline, bad)}</p>
+    <ul>${n.summary.map(s => `<li>${markNums(s, bad)}</li>`).join('')}</ul>
+    <h4>Decisions and help needed</h4>${n.asks.length ? `<ol>${n.asks.map(a => `<li>${markNums(a, bad)}</li>`).join('')}</ol>` : '<p class="muted">None this quarter.</p>'}
+    <h4>Portfolio health</h4><p>${counts}</p>
+    <h4>Program status: reported vs. what the dates say</h4>
+    <div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Program</th><th>Owner</th><th>Reported</th><th>Actual</th><th>Evidence</th></tr></thead><tbody>${progs}</tbody></table></div>
+    <h4>Top risks</h4>${risks ? `<ul>${risks}</ul>` : '<p class="muted">No open risks.</p>'}
+    ${kpis ? `<h4>KPIs, latest month</h4><div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>KPI</th><th>Target</th><th>Actual</th><th>Result</th><th>Trend</th></tr></thead><tbody>${kpis}</tbody></table></div>` : ''}
+    <div class="guard ${bad.length ? 'fail' : 'pass'}">${bad.length
+      ? `<b>Accuracy check failed.</b> The summary contains ${bad.map(b => `<b>${esc(b)}</b>`).join(', ')}, which appears nowhere in the source data. Approval is blocked until the draft is fixed.`
+      : '<b>Accuracy check passed.</b> Every number in the summary matches the source data.'}</div>
+  </article>`;
+}
+$('gen').addEventListener('click', () => { if (!D) return; st.drafted = true; st.approved = false; $('gen').textContent = 'Regenerate draft'; update(); });
+$('sim').addEventListener('change', e => { st.sim = e.target.checked; st.approved = false; update(); });
+
+function drawGov() {
+  if (!D) { $('alias').innerHTML = ''; $('payload').textContent = ''; return; }
+  const a = Object.entries(D.aliases);
+  $('alias').innerHTML = a.length ? a.map(([n, x]) => `<tr><td>${esc(n)}</td><td>→</td><td>${esc(x)}</td></tr>`).join('') : '<tr><td class="muted">No people named in the data.</td></tr>';
+  $('payload').textContent = JSON.stringify(D.masked.programs.slice(0, 3), null, 2);
+}
+function markdown() { return QBR.readoutMd(D.facts, D.narrative, D.findings, {approved: st.approved, reviewer: $('who').value.trim(), notes: st.note}, RUN); }
+async function drawAudit() {
+  if (!D) { $('evt').textContent = ''; $('audit').textContent = '// Load data to begin.'; return; }
+  const ev = st.approved ? 'approved' : (st.drafted ? 'draft_generated' : null);
+  $('evt').textContent = ev ? '· ' + ev : '· nothing logged yet';
+  if (!ev) { $('audit').textContent = '// Generate a draft to create the first entry.'; return; }
+  const n = narrative(), bad = QBR.unverified(n, D.facts);
+  const rec = {run_id: RUN, event: ev, timestamp_utc: new Date().toISOString().slice(0, 19) + '+00:00', as_of: D.facts.as_of,
+    intended_use: QBR.INTENDED_USE, inputs_sha256: HASH, narrative_source: 'Rule-based (in-browser)', model: null, prompt_version: 'summary-v1',
+    pseudonymized: false, findings: {total: D.findings.length, high: D.findings.filter(f => f.severity === 'High').length},
+    unverified_numbers: bad, readout_sha256: bad.length ? '(not computed: draft has unverified numbers)' : '…',
+    reviewer: st.approved ? $('who').value.trim() : null, acknowledged_findings: st.approved ? D.findings.filter(f => st.ack[f.id]).map(f => f.id) : []};
+  $('audit').textContent = JSON.stringify(rec, null, 2);
+  if (!bad.length) { rec.readout_sha256 = await sha256(markdown()); $('audit').textContent = JSON.stringify(rec, null, 2); }
+}
+
+function checks() {
+  if (!D) return [[false, 'Data loaded'], [false, 'Draft generated and numbers verified'], [!!$('who').value.trim(), 'Reviewer named']];
+  const highs = D.findings.filter(f => f.severity === 'High'), open = highs.filter(f => !st.ack[f.id]);
+  const bad = st.drafted ? QBR.unverified(narrative(), D.facts) : null;
+  return [
+    [open.length === 0, !highs.length ? 'No High findings to clear' : open.length ? `High findings acknowledged (${highs.length - open.length} of ${highs.length}: ${open.map(f => f.id).join(', ')} open)` : `All ${highs.length} High findings acknowledged`],
+    [st.drafted && !bad.length, !st.drafted ? 'Draft generated and numbers verified' : bad.length ? `Numbers verified (failed: ${bad.join(', ')})` : 'Every number verified against source'],
+    [!!$('who').value.trim(), 'Reviewer named'],
+  ];
+}
+function update(redraw = true) {
+  const c = checks(), ok = c.every(x => x[0]);
+  if (!ok) st.approved = false;
+  $('chk').innerHTML = c.map(([y, t]) => `<li class="${y ? 'y' : 'n'}"><i>${y ? '✓' : '✕'}</i><span>${esc(t)}</span></li>`).join('');
+  $('approve').disabled = !ok || st.approved;
+  $('done').style.display = st.approved ? 'block' : 'none';
+  $('by').textContent = st.approved ? 'by ' + $('who').value.trim() : '';
+  $('gen').disabled = !D;
+  if (redraw) drawDoc();
+  drawScale(); drawAudit();
+}
+function renderAll() { drawRaw(); drawFindings(); drawGov(); update(); }
+$('who').addEventListener('input', () => { st.approved = false; update(); });
+$('approve').addEventListener('click', () => { st.approved = true; $('copied').textContent = ''; update(); });
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(markdown()); $('copied').textContent = 'Copied. Paste it into a doc, email or Slack.'; }
+  catch (e) { $('copied').textContent = 'Copy was blocked by the browser. Select the readout above and copy it instead.'; }
+});
+
+recompute();
+}
+</script>
+</body>
+</html>

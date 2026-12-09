@@ -1,0 +1,5 @@
+month,program_id,kpi,unit,direction,target,actual
+2026-12,P-11,Pick rate,units/hr,higher_is_better,120,95.5
+2026-11,P-15,EDI error rate,%,lower_is_better,1,2.4
+2026-12,P-15,EDI error rate,%,lower_is_better,1,2.4
+2026-12,P-12,Suppliers scored,count,higher_is_better,40,n/a

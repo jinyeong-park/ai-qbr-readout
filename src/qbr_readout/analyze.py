@@ -93,7 +93,7 @@ def summarize_kpis(kpis: pd.DataFrame) -> pd.DataFrame:
             "latest_month_missing": latest["month"] != g["month"].iloc[-1],
             "source_row": int(latest["source_row"]),
         })
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, dtype=object)  # object: keep ints as ints and None as None
 
 
 def status_counts(schedule: pd.DataFrame) -> dict[str, int]:

@@ -5,15 +5,17 @@
 [![Live demo](https://img.shields.io/badge/▶_Live_demo-Try_it_in_your_browser-ff4f00?style=for-the-badge)](https://claude.ai/artifact/VGL48aXNfHyGFZAm3x8Gnv)
 [![Governance](https://img.shields.io/badge/AI_Governance-NIST_·_ISO_42001_·_EU_AI_Act-111214?style=for-the-badge)](GOVERNANCE.md)
 
-### ▶ [Try the live demo](https://claude.ai/artifact/VGL48aXNfHyGFZAm3x8Gnv): no install needed
+### ▶ [Try the live demo](https://claude.ai/artifact/VGL48aXNfHyGFZAm3x8Gnv): no install, works with your own files
 
-In about two minutes you can:
+**With the sample portfolio**, in about two minutes:
 1. See the messy tracker and the **10 problems** the pipeline finds in it
 2. Acknowledge findings and generate an executive readout
 3. Turn on **"Simulate an AI mistake"** and watch the accuracy check catch an invented number and block approval
 4. Approve as a named reviewer and see the **audit log entry** it creates
 
-*The demo replays the real pipeline's output on synthetic data. The full app below runs in Python with Streamlit and can use Claude to write the summary.*
+**With your own data:** switch to *My own files*, drop in a tracker CSV (plus optional KPI CSV and meeting notes), and get the same QA findings and readout. Templates are built in.
+
+*Your files never leave your browser: the demo runs the pipeline locally in JavaScript ([`web/engine.js`](web/engine.js)), and a test checks it produces exactly the same results as the Python version. The full Python app below adds Streamlit and an optional Claude-written summary.*
 
 Program managers spend days before every quarterly business review chasing status, reconciling spreadsheets with meeting notes, and rewriting it all for leadership. The hard part isn't the writing. It's knowing which numbers to trust. This project automates the busywork and keeps a person accountable for accuracy.
 
@@ -125,6 +127,8 @@ src/qbr_readout/
   pipeline.py    # orchestration + CLI
 templates/qbr_onepager.md.j2
 app/streamlit_app.py
+web/engine.js    # same pipeline in JavaScript for the browser demo
+web/demo.html    # the live demo page
 data/sample/     # synthetic tracker, KPIs, meeting notes
 docs/            # architecture notes + sample output
 tests/
